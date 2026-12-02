@@ -1,5 +1,2 @@
+node_modules/
 .env
-config.toml
-simplefin_access_url
-cache.json
-__pycache__/

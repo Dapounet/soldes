@@ -1,10 +1,12 @@
-FROM python:3.13-alpine
-RUN adduser -D -u 1000 soldes && mkdir /data /config && chown soldes /data
-COPY app/soldes.py /app/soldes.py
-USER soldes
-ENV PYTHONUNBUFFERED=1 TZ=America/Toronto
-EXPOSE 8080
-VOLUME /data
-HEALTHCHECK CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1
-ENTRYPOINT ["python", "/app/soldes.py"]
-CMD ["serve"]
+FROM node:22-alpine
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
+COPY src ./src
+ENV NODE_ENV=production \
+    IMPORT_DIR=/import \
+    DATA_DIR=/data \
+    TZ=America/Toronto
+# 568 = utilisateur « apps » de TrueNAS SCALE
+USER 568:568
+CMD ["node", "src/index.js"]

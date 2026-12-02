@@ -1,78 +1,114 @@
-# Soldes
+# Import OFX automatique pour Actual Budget
 
-Un tableau de bord minimaliste qui affiche les soldes de nos comptes bancaires (Desjardins, BNC, etc.), regroupés par personne. Les données viennent de [SimpleFIN Bridge](https://beta-bridge.simplefin.org) en **lecture seule** : l'app ne peut pas déplacer d'argent.
+Dépose un fichier OFX ou QFX de ta banque dans un dossier partagé du TrueNAS. En moins d'une minute, ses transactions sont dans Actual Budget :
 
-- Un seul fichier Python, aucune dépendance externe.
-- Rafraîchit les soldes toutes les 6 heures (réglable), garde le dernier résultat en cache.
-- Protégé par mot de passe, accessible seulement depuis l'ordinateur hôte par défaut.
+- sans doublons (tu peux réimporter un fichier qui chevauche le précédent) ;
+- catégorisées par tes règles Actual ;
+- avec une vérification du solde : le journal indique si le solde d'Actual concorde avec celui de la banque.
 
-## Installation
+Rien ne sort de chez toi : le service parle seulement à ton serveur Actual.
 
-Prérequis : Docker avec Docker Compose, et un abonnement SimpleFIN Bridge avec les banques déjà connectées.
+## Utilisation au quotidien
 
-1. **Copier les fichiers de configuration**
+1. Dans AccèsD ou dans les services en ligne de la BNC, exporte les transactions récentes au format **OFX** (parfois appelé « Money » ou « Quicken / QFX »).
+2. Enregistre le fichier dans le dossier partagé `import` du TrueNAS (par exemple `\\truenas\finances\import` sur Windows, ou `smb://truenas/finances/import` sur Mac).
+3. C'est tout. Le fichier passe dans `importes/AAAA-MM/`, et le résultat est écrit dans `journal.txt`.
 
-   ```sh
-   cp .env.example .env
-   cp config.example.toml config.toml
+Si un fichier ne passe pas, il va dans `erreurs/`, avec un fichier `.erreur.txt` qui explique pourquoi. Corrige le problème, puis remets le fichier dans `import`.
+
+> Conseil : exporte toujours une période un peu plus longue que nécessaire, par exemple les 45 derniers jours. Les doublons sont ignorés, donc tu ne rates rien.
+
+## Installation sur TrueNAS SCALE (une seule fois)
+
+### 1. Rendre l'image Docker accessible au TrueNAS
+
+À chaque modification du code, GitHub construit automatiquement l'image `ghcr.io/dapounet/actual-import-ofx`. Comme le dépôt est privé, l'image l'est aussi. Le plus simple est de rendre **l'image seulement** publique. Elle ne contient que ce code, aucune donnée ni aucun mot de passe.
+
+GitHub → ton profil → **Packages** → `actual-import-ofx` → **Package settings** → **Change visibility** → **Public**.
+
+### 2. Créer le dossier partagé
+
+1. **Datasets** : crée un dataset `finances`, puis dedans un dataset `import`.
+2. **Permissions** de `import` : donne à l'utilisateur **apps** (UID 568) et à ton propre utilisateur les droits de *modification*.
+3. **Shares → SMB** : partage `finances` (ou seulement `import`) pour pouvoir y déposer les fichiers depuis l'ordi.
+4. Crée aussi un petit dataset pour le cache, par exemple `apps/actual-import-ofx`, avec les droits de modification pour **apps** (568).
+
+### 3. Récupérer les infos d'Actual
+
+- **Adresse du serveur** : l'adresse IP du TrueNAS avec le port d'Actual, par exemple `http://192.168.1.10:31012` (le port s'affiche dans Apps → Actual Budget). L'adresse interne en `http://` évite les soucis de certificat.
+- **Mot de passe du serveur** : celui que tu tapes pour ouvrir Actual.
+- **Sync ID** : dans Actual → **Paramètres** → **Afficher les paramètres avancés** → **Sync ID**.
+- **Mot de passe de chiffrement** : seulement si tu as activé le chiffrement de bout en bout.
+
+### 4. Installer le service
+
+**Apps → Discover Apps → ⋮ → Install via YAML**. Colle le contenu de [`compose.yaml`](compose.yaml), puis remplace :
+
+- `ACTUAL_SERVER_URL`, `ACTUAL_PASSWORD` et `ACTUAL_SYNC_ID` par tes valeurs ;
+- les deux chemins `/mnt/tank/...` par ceux de tes datasets (le nom du pool est souvent autre chose que `tank`).
+
+### 5. Associer tes comptes
+
+1. Dans Actual, crée les comptes s'ils n'existent pas encore, par exemple « Desjardins – Opérations », « Visa Desjardins », « Mastercard BNC ».
+2. Dépose un premier fichier OFX de chaque compte dans `import`.
+3. Le service ne connaît pas encore ces comptes. Il met donc les fichiers dans `erreurs/` et ajoute leurs numéros dans `import/comptes.json` :
+
+   ```json
+   {
+     "comptes": {
+       "815-30001-1234567": "",
+       "5258XXXXXXXX9876": ""
+     }
+   }
    ```
 
-   Dans `.env`, choisis un vrai mot de passe pour `SOLDES_PASSWORD`. Dans `config.toml`, ajuste les noms et les règles qui associent chaque compte à une personne.
+4. Ouvre `comptes.json` et écris le nom exact du compte Actual à côté de chaque numéro :
 
-2. **Créer un jeton SimpleFIN**
-
-   Sur SimpleFIN Bridge, va dans *Apps* → *New connection* et copie le jeton de configuration (« setup token »).
-
-3. **Échanger le jeton contre l'URL d'accès** (une seule fois ; le jeton ne sert qu'une fois)
-
-   ```sh
-   docker compose build
-   docker compose run --rm soldes claim
+   ```json
+   {
+     "comptes": {
+       "815-30001-1234567": "Desjardins – Opérations",
+       "5258XXXXXXXX9876": "Mastercard BNC"
+     }
+   }
    ```
 
-   Colle le jeton quand on te le demande. Il n'apparaît pas dans l'historique du terminal. L'URL d'accès est enregistrée dans le volume Docker `soldes-data`, lisible uniquement par l'utilisateur du conteneur.
+   La fin du numéro suffit aussi, par exemple `"1234567"` ou `"9876"` (au moins 4 caractères).
 
-4. **Vérifier et repérer les identifiants des comptes**
+5. Remets les fichiers de `erreurs/` dans `import`. Cette fois, ils passent.
 
-   ```sh
-   docker compose run --rm soldes show
-   ```
+## Comptes non pris en charge
 
-5. **Lancer le tableau de bord**
+Les relevés de **placements** (REER, CELI, courtage) et souvent les **prêts hypothécaires** ne sont pas offerts en OFX transactionnel. Dans Actual, crée-les comme comptes **hors budget** et mets leur solde à jour à la main de temps en temps : un ajustement par mois suffit.
 
-   ```sh
-   docker compose up -d
-   ```
-
-   Puis ouvre <http://localhost:8080>.
-
-## Configuration
+## Réglages
 
 | Variable | Défaut | Rôle |
 |---|---|---|
-| `SOLDES_USER` / `SOLDES_PASSWORD` | vide | Identifiants du tableau de bord. Sans mot de passe, la page est ouverte. |
-| `SOLDES_REFRESH_HOURS` | `6` | Fréquence de rafraîchissement. SimpleFIN limite le nombre de requêtes par jour : ne descends pas sous 2 h. |
-| `TZ` | `America/Toronto` | Fuseau horaire affiché. |
-| `SIMPLEFIN_ACCESS_URL` | vide | Variante à l'étape 3 : fournir l'URL directement. Le fichier du volume est préférable. |
-
-`config.toml` est relu à chaque affichage ; pas besoin de redémarrer après une modification.
-
-Le bouton **Rafraîchir** force une mise à jour, au plus une fois aux 15 minutes.
-
-## Accès depuis le téléphone
-
-Par défaut, le port n'écoute que sur `127.0.0.1`. Pour y accéder ailleurs, le plus sûr est [Tailscale](https://tailscale.com) (gratuit pour un usage personnel) : installe-le sur l'ordinateur hôte et sur le téléphone, puis remplace `127.0.0.1:8080:8080` par `8080:8080` dans `compose.yaml` et ouvre `http://<nom-de-l-ordi>:8080`. **N'expose pas l'app directement sur Internet.**
-
-## Sécurité
-
-- **Lecture seule.** SimpleFIN ne permet aucun virement ni paiement.
-- **Identifiants bancaires.** Ils sont saisis chez SimpleFIN/MX, jamais dans cette app.
-- **URL d'accès.** Elle équivaut à un mot de passe pour *lire* les soldes et transactions. Elle reste dans le volume Docker (permissions 600). Si tu crains une fuite, révoque l'app dans SimpleFIN Bridge et refais l'étape 3.
-- **Données minimales.** L'app demande seulement les soldes (`balances-only=1`), pas l'historique des transactions.
-- **Conteneur durci.** Il tourne sans root, en système de fichiers en lecture seule, sans capacités Linux, et la page a des en-têtes de sécurité stricts.
+| `ACTUAL_SERVER_URL` | (requis) | Adresse du serveur Actual |
+| `ACTUAL_PASSWORD` | (requis) | Mot de passe du serveur Actual |
+| `ACTUAL_SYNC_ID` | (requis) | Identifiant du budget (Paramètres → avancés) |
+| `ACTUAL_BUDGET_PASSWORD` | vide | Mot de passe de chiffrement de bout en bout, si activé |
+| `POLL_SECONDS` | `60` | Fréquence de vérification du dossier |
+| `SETTLE_SECONDS` | `10` | Délai avant de lire un fichier qui vient d'être copié |
+| `DRY_RUN` | vide | `1` : lit tout et écrit le résultat dans le journal, sans rien enregistrer |
+| `DEBUG` | vide | `1` : affiche les messages détaillés d'Actual dans les journaux du conteneur |
 
 ## Dépannage
 
-- **« Dernier rafraîchissement échoué »** : vérifie l'abonnement SimpleFIN et la connexion Internet. Les anciens soldes restent affichés.
-- **Messages en rouge venant de SimpleFIN** (ex. reconnexion requise) : connecte-toi à SimpleFIN Bridge et reconnecte la banque concernée. C'est fréquent avec Desjardins à cause de la double authentification.
-- **Un compte apparaît sous le nom de la banque au lieu d'une personne** : ajoute une règle `[[accounts]]` dans `config.toml`.
+- **`Authentication failed: invalid-password`** : vérifie `ACTUAL_PASSWORD`.
+- **Erreur de connexion ou de certificat** : utilise l'adresse interne `http://IP:port` d'Actual plutôt que l'adresse HTTPS.
+- **« Écart » de solde dans le journal** : c'est normal au début, tant que l'historique n'est pas complet. Ajoute une transaction d'ajustement dans Actual, ou rapproche le compte (bouton cadenas). Si l'écart persiste ensuite, une transaction manque.
+- **Une transaction apparaît deux fois** : ça arrive si tu l'avais saisie à la main avec un montant ou une date différents. Supprime l'une des deux ; Actual ne la réimportera pas.
+- **Mettre à jour Actual** : garde la version de `@actual-app/api` (dans `package.json`) alignée sur celle de ton serveur Actual. Après une mise à jour du serveur, change ce numéro et pousse : l'image se reconstruit toute seule.
+
+## Développement
+
+```sh
+npm install
+npm test                                  # tests de lecture OFX
+IMPORT_DIR=./tmp DATA_DIR=./tmp/data ACTUAL_SERVER_URL=… ACTUAL_PASSWORD=… ACTUAL_SYNC_ID=… \
+  SETTLE_SECONDS=0 node src/index.js --once --dry-run
+```
+
+L'historique de la première version (tableau de bord des soldes via SimpleFIN) est conservé dans la branche `soldes-simplefin`.

@@ -1,0 +1,16 @@
+{
+  "name": "actual-import-ofx",
+  "version": "1.0.0",
+  "description": "Importe automatiquement dans Actual Budget les fichiers OFX/QFX déposés dans un dossier.",
+  "type": "module",
+  "private": true,
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "@actual-app/api": "26.12.0"
+  }
+}

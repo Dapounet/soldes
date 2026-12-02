@@ -1,19 +1,21 @@
+# À coller dans TrueNAS : Apps > Discover Apps > ⋮ > Install via YAML
 services:
-  soldes:
-    build: .
-    container_name: soldes
+  actual-import-ofx:
+    image: ghcr.io/dapounet/actual-import-ofx:latest
+    container_name: actual-import-ofx
     restart: unless-stopped
-    # Accessible seulement depuis cet ordinateur. Pour le réseau local, remplace par "8080:8080".
-    ports:
-      - "127.0.0.1:8080:8080"
-    env_file: .env
+    user: "568:568"
+    environment:
+      ACTUAL_SERVER_URL: "http://192.168.1.10:31012"   # adresse d'Actual sur ton réseau
+      ACTUAL_PASSWORD: "mot-de-passe-du-serveur-actual"
+      ACTUAL_SYNC_ID: "identifiant-de-synchronisation"  # Actual > Paramètres > Avancé
+      # ACTUAL_BUDGET_PASSWORD: ""                      # seulement si le budget est chiffré de bout en bout
+      POLL_SECONDS: "60"
+      TZ: "America/Toronto"
     volumes:
-      - soldes-data:/data
-      - ./config.toml:/config/config.toml:ro
+      - /mnt/tank/finances/import:/import               # dossier partagé où tu déposes les OFX
+      - /mnt/tank/apps/actual-import-ofx:/data          # cache interne
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-
-volumes:
-  soldes-data:
