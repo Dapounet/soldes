@@ -35,7 +35,7 @@ GitHub → ton profil → **Packages** → `actual-import-ofx` → **Package set
 
 ### 3. Récupérer les infos d'Actual
 
-- **Adresse du serveur** : l'adresse IP du TrueNAS avec le port d'Actual, par exemple `http://192.168.1.10:31012` (le port s'affiche dans Apps → Actual Budget). L'adresse interne en `http://` évite les soucis de certificat.
+- **Adresse du serveur** : l'adresse IP du TrueNAS avec le port d'Actual, par exemple `http://1.2.3.4:80` (le port s'affiche dans Apps → Actual Budget). L'adresse interne en `http://` évite les soucis de certificat.
 - **Mot de passe du serveur** : celui que tu tapes pour ouvrir Actual.
 - **Sync ID** : dans Actual → **Paramètres** → **Afficher les paramètres avancés** → **Sync ID**.
 - **Mot de passe de chiffrement** : seulement si tu as activé le chiffrement de bout en bout.
