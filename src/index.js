@@ -23,6 +23,13 @@ if (env.DEBUG !== '1') {
   for (const k of ['log', 'info', 'debug', 'warn']) console[k] = () => {};
 }
 
+// Certificat auto-signé (ex. certificat par défaut de TrueNAS) : on peut choisir de l'accepter.
+// Le trafic reste sur le réseau local, entre le service et Actual.
+if (env.ACTUAL_ALLOW_SELF_SIGNED === '1') {
+  process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+  process.removeAllListeners('warning');
+}
+
 const now = () => new Date().toLocaleString('fr-CA', { timeZone: env.TZ || 'America/Toronto' });
 
 async function log(msg) {
@@ -215,7 +222,13 @@ async function main() {
       lastError = '';
     } catch (e) {
       // On n'écrit pas la même erreur toutes les minutes.
-      if (e.message !== lastError) await log(`Erreur : ${e.message} (nouvel essai toutes les ${POLL_SECONDS} s)`);
+      let hint = '';
+      if (/network-failure/.test(e.message)) {
+        hint = env.ACTUAL_SERVER_URL?.startsWith('https') && env.ACTUAL_ALLOW_SELF_SIGNED !== '1'
+          ? " — Actual est-il joignable à cette adresse ? Si son certificat est auto-signé, ajoute ACTUAL_ALLOW_SELF_SIGNED=1."
+          : ' — Actual est-il joignable à cette adresse ? Vérifie l\'IP, le port et http/https.';
+      }
+      if (e.message !== lastError) await log(`Erreur : ${e.message}${hint} (nouvel essai toutes les ${POLL_SECONDS} s)`);
       lastError = e.message;
       try {
         await api.shutdown();

@@ -35,7 +35,8 @@ GitHub → ton profil → **Packages** → `actual-import-ofx` → **Package set
 
 ### 3. Récupérer les infos d'Actual
 
-- **Adresse du serveur** : l'adresse IP du TrueNAS avec le port d'Actual, par exemple `http://1.2.3.4:80` (le port s'affiche dans Apps → Actual Budget). L'adresse interne en `http://` évite les soucis de certificat.
+- **Adresse du serveur** : l'adresse **interne** d'Actual, en `https://`, avec l'IP du TrueNAS sur ton réseau et le port d'Actual (affiché dans Apps → Actual Budget). Par exemple `https://192.168.1.10:31012`. Le service reste ainsi dans ton réseau, sans passer par ton URL publique. Cette adresse sert seulement à configurer le service : dans le navigateur, continue d'utiliser ton adresse habituelle (Actual refuse de fonctionner en `http://` et affiche alors le message « SharedArrayBuffer »).
+- **Certificat** : comme ton certificat est fait pour ton URL publique (ou qu'il est auto-signé), il ne correspond pas à l'adresse IP interne. Mets donc `ACTUAL_ALLOW_SELF_SIGNED: "1"` dans la configuration : le service accepte alors ce certificat. Le trafic reste chiffré et ne quitte pas ton réseau local.
 - **Mot de passe du serveur** : celui que tu tapes pour ouvrir Actual.
 - **Sync ID** : dans Actual → **Paramètres** → **Afficher les paramètres avancés** → **Sync ID**.
 - **Mot de passe de chiffrement** : seulement si tu as activé le chiffrement de bout en bout.
@@ -45,6 +46,7 @@ GitHub → ton profil → **Packages** → `actual-import-ofx` → **Package set
 **Apps → Discover Apps → ⋮ → Install via YAML**. Colle le contenu de [`compose.yaml`](compose.yaml), puis remplace :
 
 - `ACTUAL_SERVER_URL`, `ACTUAL_PASSWORD` et `ACTUAL_SYNC_ID` par tes valeurs ;
+- garde `ACTUAL_ALLOW_SELF_SIGNED: "1"` (nécessaire avec une adresse IP interne) ;
 - les deux chemins `/mnt/tank/...` par ceux de tes datasets (le nom du pool est souvent autre chose que `tank`).
 
 ### 5. Associer tes comptes
@@ -89,6 +91,7 @@ Les relevés de **placements** (REER, CELI, courtage) et souvent les **prêts hy
 | `ACTUAL_PASSWORD` | (requis) | Mot de passe du serveur Actual |
 | `ACTUAL_SYNC_ID` | (requis) | Identifiant du budget (Paramètres → avancés) |
 | `ACTUAL_BUDGET_PASSWORD` | vide | Mot de passe de chiffrement de bout en bout, si activé |
+| `ACTUAL_ALLOW_SELF_SIGNED` | vide | `1` : accepte un certificat HTTPS auto-signé (ex. celui de TrueNAS) |
 | `POLL_SECONDS` | `60` | Fréquence de vérification du dossier |
 | `SETTLE_SECONDS` | `10` | Délai avant de lire un fichier qui vient d'être copié |
 | `DRY_RUN` | vide | `1` : lit tout et écrit le résultat dans le journal, sans rien enregistrer |
@@ -97,7 +100,7 @@ Les relevés de **placements** (REER, CELI, courtage) et souvent les **prêts hy
 ## Dépannage
 
 - **`Authentication failed: invalid-password`** : vérifie `ACTUAL_PASSWORD`.
-- **Erreur de connexion ou de certificat** : utilise l'adresse interne `http://IP:port` d'Actual plutôt que l'adresse HTTPS.
+- **`network-failure`** : le service ne joint pas Actual. Vérifie l'adresse (`https://IP-interne:port`) et que `ACTUAL_ALLOW_SELF_SIGNED: "1"` est présent.
 - **« Écart » de solde dans le journal** : c'est normal au début, tant que l'historique n'est pas complet. Ajoute une transaction d'ajustement dans Actual, ou rapproche le compte (bouton cadenas). Si l'écart persiste ensuite, une transaction manque.
 - **Une transaction apparaît deux fois** : ça arrive si tu l'avais saisie à la main avec un montant ou une date différents. Supprime l'une des deux ; Actual ne la réimportera pas.
 - **Mettre à jour Actual** : garde la version de `@actual-app/api` (dans `package.json`) alignée sur celle de ton serveur Actual. Après une mise à jour du serveur, change ce numéro et pousse : l'image se reconstruit toute seule.
