@@ -1,0 +1,21 @@
+# Ordre d'affichage des personnes
+people_order = ["Nat", "Conjointe"]
+
+# Comptes à cacher (par identifiant SimpleFIN, visible avec `soldes show`)
+hide = []
+
+# Renommer un compte : "identifiant" = "Nouveau nom"
+[rename]
+# "ACT-123abc" = "Compte conjoint"
+
+# Règles d'attribution : la première qui correspond gagne.
+# Champs possibles : org (nom de l'institution), name (nom du compte), id (identifiant SimpleFIN).
+# Les jokers * et ? sont permis, la casse est ignorée.
+# (Garde ces blocs à la fin du fichier.)
+[[accounts]]
+org = "*Desjardins*"
+person = "Nat"
+
+[[accounts]]
+org = "*National*"
+person = "Conjointe"
