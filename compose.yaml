@@ -6,7 +6,7 @@ services:
     restart: unless-stopped
     user: "568:568"
     environment:
-      ACTUAL_SERVER_URL: "https://192.168.1.10:31012"  # IP interne du NAS + port d'Actual
+      ACTUAL_SERVER_URL: "https://1.2.3.4:31012"  # IP interne du NAS + port d'Actual
       ACTUAL_ALLOW_SELF_SIGNED: "1"                     # accepte le certificat même s'il ne correspond pas à l'IP
       ACTUAL_PASSWORD: "mot-de-passe-du-serveur-actual"
       ACTUAL_SYNC_ID: "identifiant-de-synchronisation"  # Actual > Paramètres > Avancé
