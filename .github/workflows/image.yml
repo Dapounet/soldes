@@ -29,5 +29,5 @@ jobs:
           context: .
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/actual-import-ofx:latest
-            ghcr.io/${{ github.repository_owner }}/actual-import-ofx:${{ github.sha }}
+            ghcr.io/dapounet/actual-import-ofx:latest
+            ghcr.io/dapounet/actual-import-ofx:${{ github.sha }}
